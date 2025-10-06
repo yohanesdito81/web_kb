@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe with DFS AI</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f0f0;
+        }
+        #board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 2px;
+            margin: 20px auto;
+            background-color: #333;
+            padding: 2px;
+            width: 306px;
+        }
+        .cell {
+            background-color: white;
+            border: none;
+            font-size: 60px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+        .cell:hover {
+            background-color: #f9f9f9;
+        }
+        .cell.x {
+            color: red;
+        }
+        .cell.o {
+            color: blue;
+        }
+        .cell:disabled {
+            cursor: not-allowed;
+            background-color: #ddd;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        #info {
+            margin: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        #status {
+            margin: 10px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Tic Tac Toe dengan AI menggunakan Depth-First Search (DFS)</h1>
+    <div id="board"></div>
+    <br>
+    <button onclick="resetGame()">Reset Game</button>
+    <div id="info">Giliran: X (Klik sel kosong untuk main)</div>
+    <div id="status"></div>
+
+    <script>
+        // Board: 0=empty, 1=X (player), -1=O (AI)
+        let board = [
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+        ];
+        let currentPlayer = 1; // 1=X, -1=O
+        let gameOver = false;
+        const maxDepth = 6; // Limit depth DFS untuk efisiensi
+
+        // Inisialisasi board
+        function initBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 3; col++) {
+                    const cell = document.createElement('button');
+                    cell.classList.add('cell');
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    cell.onclick = () => makeMove(row, col);
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        // Update tampilan board
+        function updateBoard() {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach((cell, index) => {
+                const row = Math.floor(index / 3);
+                const col = index % 3;
+                const value = board[row][col];
+                cell.textContent = '';
+                cell.classList.remove('x', 'o');
+                if (value === 1) {
+                    cell.textContent = 'X';
+                    cell.classList.add('x');
+                } else if (value === -1) {
+                    cell.textContent = 'O';
+                    cell.classList.add('o');
+                }
+                cell.disabled = gameOver || value !== 0;
+            });
+        }
+
+        // Cek pemenang atau draw
+        function checkWinner() {
+            // Baris, kolom, diagonal
+            const lines = [
+                // Baris
+                [board[0][0], board[0][1], board[0][2]],
+                [board[1][0], board[1][1], board[1][2]],
+                [board[2][0], board[2][1], board[2][2]],
+                // Kolom
+                [board[0][0], board[1][0], board[2][0]],
+                [board[0][1], board[1][1], board[2][1]],
+                [board[0][2], board[1][2], board[2][2]],
+                // Diagonal
+                [board[0][0], board[1][1], board[2][2]],
+                [board[0][2], board[1][1], board[2][0]]
+            ];
+            for (let line of lines) {
+                if (line[0] && line[0] === line[1] && line[0] === line[2]) {
+                    return line[0]; // 1 atau -1
+                }
+            }
+            // Draw jika penuh
+            if (board.flat().every(cell => cell !== 0)) {
+                return 0;
+            }
+            return null; // Belum selesai
+        }
+
+        // Move player (X)
+        function makeMove(row, col) {
+            if (gameOver || board[row][col] !== 0 || currentPlayer !== 1) return;
+            board[row][col] = 1;
+            updateBoard();
+            const winner = checkWinner();
+            if (winner) {
+                endGame(winner);
+                return;
+            }
+            currentPlayer = -1;
+            document.getElementById('info').textContent = 'AI (O) berpikir...';
+            setTimeout(aiMove, 500); // Delay singkat untuk efek
+        }
+
+        // AI move menggunakan DFS
+        function aiMove() {
+            let bestScore = -Infinity;
+            let bestMove = null;
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 3; col++) {
+                    if (board[row][col] === 0) {
+                        board[row][col] = -1; // Coba move O
+                        const score = dfs(board, maxDepth - 1, -1); // DFS dari depth ini
+                        board[row][col] = 0; // Undo
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMove = { row, col };
+                        }
+                    }
+                }
+            }
+            if (bestMove) {
+                board[bestMove.row][bestMove.col] = -1;
+                updateBoard();
+                const winner = checkWinner();
+                if (winner) {
+                    endGame(winner);
+                } else {
+                    currentPlayer = 1;
+                    document.getElementById('info').textContent = 'Giliran: X';
+                }
+            }
+        }
+
+        // DFS rekursif untuk evaluasi (score untuk O: +1 win O, -1 win X, 0 draw)
+        function dfs(currentBoard, depth, player) {
+            const winner = checkWinnerForBoard(currentBoard);
+            if (winner !== null) {
+                return winner * player; // Adjust sign berdasarkan player (O maximizing)
+            }
+            if (depth === 0) {
+                return 0; // Draw atau cutoff
+            }
+
+            let maxScore = player === -1 ? -Infinity : Infinity; // O max, X min
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 3; col++) {
+                    if (currentBoard[row][col] === 0) {
+                        currentBoard[row][col] = player;
+                        const score = dfs(currentBoard, depth - 1, -player);
+                        currentBoard[row][col] = 0; // Backtrack
+                        if (player === -1) { // O maximizing
+                            maxScore = Math.max(maxScore, score);
+                        } else { // X minimizing
+                            maxScore = Math.min(maxScore, score);
+                        }
+                    }
+                }
+            }
+            return maxScore;
+        }
+
+        // Helper untuk check winner pada board sementara (clone tidak diperlukan karena pass by ref, tapi undo)
+        function checkWinnerForBoard(b) {
+            const lines = [
+                [b[0][0], b[0][1], b[0][2]],
+                [b[1][0], b[1][1], b[1][2]],
+                [b[2][0], b[2][1], b[2][2]],
+                [b[0][0], b[1][0], b[2][0]],
+                [b[0][1], b[1][1], b[2][1]],
+                [b[0][2], b[1][2], b[2][2]],
+                [b[0][0], b[1][1], b[2][2]],
+                [b[0][2], b[1][1], b[2][0]]
+            ];
+            for (let line of lines) {
+                if (line[0] && line[0] === line[1] && line[0] === line[2]) {
+                    return line[0];
+                }
+            }
+            if (b.flat().every(cell => cell !== 0)) {
+                return 0;
+            }
+            return null;
+        }
+
+        // Akhiri game
+        function endGame(result) {
+            gameOver = true;
+            if (result === 1) {
+                document.getElementById('info').textContent = 'X Menang!';
+                document.getElementById('status').textContent = 'AI kalah. Reset untuk main lagi.';
+            } else if (result === -1) {
+                document.getElementById('info').textContent = 'O (AI) Menang!';
+                document.getElementById('status').textContent = 'AI menang menggunakan DFS. Coba lagi!';
+            } else {
+                document.getElementById('info').textContent = 'Draw!';
+                document.getElementById('status').textContent = 'Seri. Reset untuk main lagi.';
+            }
+        }
+
+        // Reset game
+        function resetGame() {
+            board = [[0,0,0], [0,0,0], [0,0,0]];
+            currentPlayer = 1;
+            gameOver = false;
+            document.getElementById('info').textContent = 'Giliran: X (Klik sel kosong untuk main)';
+            document.getElementById('status').textContent = '';
+            updateBoard();
+        }
+
+        // Inisialisasi saat load
+        initBoard();
+        updateBoard();
+    </script>
+</body>
+</html>
